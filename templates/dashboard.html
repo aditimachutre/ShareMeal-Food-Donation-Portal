@@ -1,0 +1,338 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Dashboard | ShareMeal</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        .dashboard-container {
+            max-width: 1200px;
+            margin: auto;
+            padding: 35px 5%;
+        }
+
+        .dashboard-section {
+            background: white;
+            border: 1px solid #e3ebe4;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 25px 0;
+            overflow-x: auto;
+        }
+
+        .dashboard-section h2 {
+            color: #124f40;
+            margin-bottom: 18px;
+        }
+
+        .dashboard-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 650px;
+        }
+
+        .dashboard-table th,
+        .dashboard-table td {
+            padding: 13px;
+            text-align: left;
+            border-bottom: 1px solid #e6ece7;
+            font-size: 14px;
+        }
+
+        .dashboard-table th {
+            background: #edf6ed;
+            color: #124f40;
+        }
+
+        .status-label {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            background: #e1f3e5;
+            color: #087443;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .action-button {
+            padding: 7px 12px;
+            margin: 3px;
+            font-size: 12px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .reject-button {
+            background: #fff0ee;
+            color: #a62d25;
+        }
+
+        .dashboard-food-image {
+            width: 65px;
+            height: 55px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+
+        .empty-message {
+            color: #63746f;
+            padding: 15px 0;
+        }
+
+        @media (max-width: 700px) {
+            .dashboard-container {
+                padding: 20px;
+            }
+
+            .dashboard-section {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="navbar">
+    <a href="/" class="brand">
+        <span class="brand-icon">🌿</span>
+        <span>
+            <strong>ShareMeal</strong>
+            <small>My Dashboard</small>
+        </span>
+    </a>
+
+    <div class="nav-buttons">
+        <a href="/" class="btn btn-outline">Home</a>
+        <a href="/donate" class="btn btn-green">Donate Food</a>
+        <a href="/logout" class="btn btn-outline">Logout</a>
+    </div>
+</header>
+
+{% with messages = get_flashed_messages() %}
+    {% if messages %}
+        <div class="flash-messages">
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        </div>
+    {% endif %}
+{% endwith %}
+
+<main class="dashboard-container">
+
+    <h1 style="color:#124f40;">
+        Welcome, {{ session.get('user_name') }}! 🌿
+    </h1>
+
+    <p style="color:#63746f;">
+        Manage your food donations and pickup activities.
+    </p>
+
+    <!-- MY DONATIONS -->
+    <section class="dashboard-section">
+        <h2>🥗 My Food Donations</h2>
+
+        <table class="dashboard-table">
+            <thead>
+                <tr>
+                    <th>Photo</th>
+                    <th>Food</th>
+                    <th>Quantity</th>
+                    <th>Pickup Location</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for donation in my_donations %}
+                <tr>
+                    
+<td>
+    {% if donation['image_filename'] %}
+        <img class="dashboard-food-image"
+             src="{{ url_for('static', filename='uploads/' + donation['image_filename']) }}"
+             alt="{{ donation['food_name'] }}">
+    {% else %}
+        <p>No photo yet</p>
+    {% endif %}
+
+    <form method="POST"
+          action="/donation/{{ donation['id'] }}/update-photo"
+          enctype="multipart/form-data">
+
+        <input type="file"
+               name="food_image"
+               accept="image/png, image/jpeg, image/webp"
+               required>
+
+        <button type="submit" class="btn btn-outline">
+            Update Photo
+        </button>
+    </form>
+</td>
+
+
+                    <td>{{ donation['food_name'] }}</td>
+                    <td>{{ donation['quantity'] }}</td>
+                    <td>{{ donation['location'] }}</td>
+                    <td>
+                        <span class="status-label">
+                            {{ donation['status'] }}
+                        </span>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5">You haven't donated any food yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <!-- REQUESTS RECEIVED BY DONOR -->
+    <section class="dashboard-section">
+        <h2>📦 Pickup Requests for My Donations</h2>
+
+        <table class="dashboard-table">
+            <thead>
+                <tr>
+                    <th>Food</th>
+                    <th>Requested By</th>
+                    <th>Quantity</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in received_requests %}
+                <tr>
+                    <td>{{ item['food_name'] }}</td>
+                    <td>{{ item['requester_name'] }}</td>
+                    <td>{{ item['quantity'] }}</td>
+                    <td>
+                        <span class="status-label">
+                            {{ item['status'] }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% if item['status'] == 'Pending'
+                              and item['donation_status'] == 'Available' %}
+
+                        <form method="POST"
+                              action="/pickup-request/{{ item['id'] }}/approve"
+                              style="display:inline;">
+
+                            <button class="btn btn-green action-button"
+                                    type="submit">
+                                Approve
+                            </button>
+                        </form>
+
+                        <form method="POST"
+                              action="/pickup-request/{{ item['id'] }}/reject"
+                              style="display:inline;">
+
+                            <button class="action-button reject-button"
+                                    type="submit">
+                                Reject
+                            </button>
+                        </form>
+
+                        {% elif item['status'] == 'Approved' %}
+                            Waiting for collection
+
+                        {% elif item['status'] == 'Collected' %}
+                            Completed ✓
+
+                        {% else %}
+                            No action
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% else %}
+                <tr>
+                    <td colspan="5">
+                        No pickup requests received yet.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+    <!-- MY PICKUP REQUESTS -->
+    <section class="dashboard-section">
+        <h2>🤝 Pickup Requests I Sent</h2>
+
+        <table class="dashboard-table">
+            <thead>
+                <tr>
+                    <th>Food</th>
+                    <th>Donor</th>
+                    <th>Location</th>
+                    <th>Pickup Time</th>
+                    <th>Status / Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for item in my_requests %}
+                <tr>
+                    <td>{{ item['food_name'] }}</td>
+                    <td>{{ item['donor_name'] or 'Donor' }}</td>
+                    <td>{{ item['location'] }}</td>
+                    <td>{{ item['pickup_time'] }}</td>
+
+                    <td>
+                        <span class="status-label">
+                            {{ item['status'] }}
+                        </span>
+
+                        {% if item['status'] == 'Approved' %}
+                        <form method="POST"
+                              action="/confirm-collection/{{ item['id'] }}"
+                              style="margin-top:8px;">
+
+                            <button class="btn btn-green action-button"
+                                    type="submit">
+                                Confirm Collection
+                            </button>
+                        </form>
+
+                        {% elif item['status'] == 'Collected' %}
+                            <p>Thank you for sharing! 💚</p>
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% else %}
+                <tr>
+                    <td colspan="5">
+                        You haven't requested any food pickup yet.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+</main>
+
+<footer>
+    <div class="footer-brand">🌿 ShareMeal</div>
+    <p>Every meal matters.</p>
+</footer>
+
+</body>
+</html>
